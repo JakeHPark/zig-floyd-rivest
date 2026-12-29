@@ -1,6 +1,7 @@
 const std = @import("std");
 
-///Ensures that every element at index i in [0, k] in items is the (i + 1)-th order statistic.
+/// Sorts the prefix of items through index k according to lessThanFn.
+/// Each element at index i in that prefix is the (i + 1)-th order statistic.
 pub fn partialSort(
     comptime T: type,
     items: []T,
@@ -15,8 +16,10 @@ pub fn partialSort(
     std.sort.insertion(T, items[0 .. k + 1], context, lessThanFn);
 }
 
-///Ensures that the element at index k of items is the (k + 1)-th order statistic.
-///All elements to the left of k will be smaller than the element at index k.
+/// Places the (k + 1)-th order statistic at index k according to lessThanFn.
+/// Elements before k compare less than or equivalent to items[k], and elements
+/// after k compare greater than or equivalent to it. Elements are equivalent
+/// when neither compares less than the other.
 pub fn select(
     comptime T: type,
     items: []T,
@@ -84,7 +87,7 @@ fn selectLoop(
             }
         }
 
-        if (items[left] == t) {
+        if (!lessThanFn(context, items[left], t) and !lessThanFn(context, t, items[left])) {
             std.mem.swap(T, &items[left], &items[j]);
         } else {
             j += 1;
@@ -130,4 +133,45 @@ test {
     var partial_sort_desc = items;
     partialSort(i64, &partial_sort_desc, 6, {}, std.sort.desc(i64));
     try std.testing.expectEqualSlices(i64, pdq_desc[0..7], partial_sort_desc[0..7]);
+}
+
+test "select partitions comparator-equivalent records" {
+    const Item = struct {
+        key: i32,
+        payload: u8,
+
+        fn lessThan(descending: bool, lhs: @This(), rhs: @This()) bool {
+            return if (descending) lhs.key > rhs.key else lhs.key < rhs.key;
+        }
+    };
+    const input = [_]Item{
+        .{ .key = 2, .payload = 0 },
+        .{ .key = 1, .payload = 1 },
+        .{ .key = 2, .payload = 2 },
+        .{ .key = 0, .payload = 3 },
+        .{ .key = 1, .payload = 4 },
+    };
+
+    for ([_]bool{ false, true }) |descending| {
+        var sorted = input;
+        std.sort.pdq(Item, &sorted, descending, Item.lessThan);
+
+        for (0..input.len) |k| {
+            var items = input;
+            select(Item, &items, k, descending, Item.lessThan);
+            try std.testing.expectEqual(sorted[k].key, items[k].key);
+            for (items[0..k]) |item| {
+                try std.testing.expect(!Item.lessThan(descending, items[k], item));
+            }
+            for (items[k + 1 ..]) |item| {
+                try std.testing.expect(!Item.lessThan(descending, item, items[k]));
+            }
+
+            items = input;
+            partialSort(Item, &items, k, descending, Item.lessThan);
+            for (items[0 .. k + 1], sorted[0 .. k + 1]) |actual, expected| {
+                try std.testing.expectEqual(expected.key, actual.key);
+            }
+        }
+    }
 }

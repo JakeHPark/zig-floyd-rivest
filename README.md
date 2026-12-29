@@ -4,6 +4,11 @@ The Floyd-Rivest selection algorithm in Zig.
 
 ## Usage
 
+`select` places the zero-based rank `k` at index `k` using the supplied
+comparator. Earlier elements compare less than or equivalent to the selected
+element, and later elements compare greater than or equivalent to it.
+`partialSort` also sorts the prefix through index `k`.
+
 ```zig
 var items = [_]i64{ 5, 2, 1, 8, 4, 2, 9, 3, 1, 6, 30, 3, 2, 16, 7, 3, -32, -5 };
 //This should set items[3] to 1, the fourth lowest value in the array.
